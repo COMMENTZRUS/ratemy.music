@@ -77,6 +77,10 @@ import {
 import { getStore } from "../lib/db/memoryStore.js";
 import {
   deleteVideoForUser,
+  ensureGuestEmailCommenter,
+  ensureUser,
+  listPublicReviewsForRequest,
+  submitReview,
   getReviewVotesSummary,
   listOpenReviewRequestsForReviewer,
   toggleReviewVote,
@@ -1420,5 +1424,55 @@ describe("Audit Waves 3 + 4 SSRF, session isolation, weighted N=4 curve & revoca
     });
     assert.equal(rev.ok, true);
     assert.equal(await hasUserVideoAccessGrant({ videoId: vidId, userId: viewerId }), false);
+  });
+
+  it("isolates guest-email commenters from Privy accounts and lets guests post without leaking email", async () => {
+    const { user: privyUser } = await ensureUser({
+      privyUserId: "did:privy:real-artist-1",
+      email: "listener@example.com",
+    });
+    const { user: guest1 } = await ensureGuestEmailCommenter("Listener@Example.com ");
+    const { user: guest2 } = await ensureGuestEmailCommenter("listener@example.com");
+
+    assert.equal(guest1.id, guest2.id);
+    assert.notEqual(guest1.id, privyUser.id);
+    assert.ok(String(guest1.privyUserId || guest1.privy_user_id).startsWith("guest:"));
+
+    const db = getStore();
+    const vidId = "vid_guest_music_1";
+    const reqId = "req_guest_music_1";
+    db.videos.push({
+      id: vidId,
+      userId: privyUser.id,
+      user_id: privyUser.id,
+      title: "Sunset Mix v2",
+      is_public: true,
+      isPublic: true,
+      visibility: "public",
+      createdAt: new Date().toISOString(),
+    });
+    db.reviewRequests.push({
+      id: reqId,
+      videoId: vidId,
+      video_id: vidId,
+      userId: privyUser.id,
+      user_id: privyUser.id,
+      status: "open",
+      reviewerTarget: 10,
+      reviewer_target: 10,
+      createdAt: new Date().toISOString(),
+    });
+
+    const posted = await submitReview({
+      requestId: reqId,
+      reviewerUserId: guest1.id,
+      body: "Love the bassline and vocal pocket — bring the snare up 1dB right before the drop.",
+      keepWatching: "yes",
+    });
+    assert.equal(posted.ok, true);
+
+    const publicRevs = await listPublicReviewsForRequest(reqId);
+    assert.equal(publicRevs.length, 1);
+    assert.ok(!JSON.stringify(publicRevs[0]).toLowerCase().includes("listener@example.com"));
   });
 });
