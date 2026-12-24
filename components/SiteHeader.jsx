@@ -1,0 +1,153 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useSession } from "@/components/SessionContext";
+import styles from "./SiteHeader.module.css";
+
+const COMMENTER_LOGIN_URL = `${(
+  process.env.NEXT_PUBLIC_COMMENT_PROTOCOL_SITE_URL || "https://www.commentprotocol.com"
+).replace(/\/$/, "")}/thread/ratemy.music`;
+
+/**
+ * Unified top navigation bar shared across every page on ratemy.music.
+ * Account actions (My Links, Profile & DMs, Sign out) live inside the user Dashboard (/dashboard).
+ */
+export function SiteHeader({
+  activeView = "",
+  onSelectView = null,
+  discoverCount = 0,
+  sessionUser: externalSessionUser = undefined,
+  onSignIn = null,
+  syncingAuth = false,
+  rightSlot = null,
+}) {
+  const pathname = usePathname();
+  const { sessionUser: contextSessionUser } = useSession();
+
+  const user = externalSessionUser === undefined ? contextSessionUser : externalSessionUser;
+
+  const isHome = pathname === "/";
+  const isPostActive = isHome && (activeView === "post" || !activeView);
+  const isWatchActive =
+    (isHome && activeView === "watch") || pathname === "/discover" || pathname?.startsWith("/discover/");
+  const isHowActive = pathname === "/how-it-works" || pathname === "/about";
+  const isDashboardActive =
+    pathname === "/dashboard" ||
+    pathname?.startsWith("/dashboard/") ||
+    pathname === "/profile" ||
+    pathname?.startsWith("/profile/") ||
+    (isHome && activeView === "mine");
+
+  return (
+    <header className={styles.topbar}>
+      {onSelectView ? (
+        <Link href="/" className={styles.brandGroup} onClick={() => onSelectView("post")} aria-label="ratemy.music">
+          <span className={styles.brandWordmark}>
+            <span>ratemy</span>
+            <span>music</span>
+          </span>
+        </Link>
+      ) : (
+        <Link href="/" className={styles.brandGroup} aria-label="ratemy.music">
+          <span className={styles.brandWordmark}>
+            <span>ratemy</span>
+            <span>music</span>
+          </span>
+        </Link>
+      )}
+
+      <nav className={styles.segmented} aria-label="Primary navigation">
+        {onSelectView ? (
+          <button
+            type="button"
+            className={`${styles.segBtn} ${isPostActive ? styles.segBtnActive : ""}`}
+            onClick={() => onSelectView("post")}
+          >
+            + Post Track
+          </button>
+        ) : (
+          <Link href="/" className={`${styles.segBtn} ${isPostActive ? styles.segBtnActive : ""}`}>
+            + Post Track
+          </Link>
+        )}
+
+        {onSelectView ? (
+          <button
+            type="button"
+            className={`${styles.segBtn} ${isWatchActive ? styles.segBtnActive : ""}`}
+            onClick={() => onSelectView("watch")}
+          >
+            Listen &amp; Comment
+            {discoverCount > 0 ? <span className={styles.segCount}>{discoverCount}</span> : null}
+          </button>
+        ) : (
+          <Link
+            href="/?view=watch"
+            className={`${styles.segBtn} ${isWatchActive ? styles.segBtnActive : ""}`}
+          >
+            Listen &amp; Comment
+          </Link>
+        )}
+      </nav>
+
+      <div className={styles.authArea}>
+        <Link
+          href="/how-it-works"
+          className={`${styles.btnSecondary} ${isHowActive ? styles.btnSecondaryActive : ""}`}
+        >
+          How it Works
+        </Link>
+
+        {user ? (
+          <>
+            <Link
+              href="/dashboard"
+              className={
+                isDashboardActive
+                  ? `${styles.btnSecondary} ${styles.btnSecondaryActive}`
+                  : styles.btnPrimary
+              }
+            >
+              Dashboard
+            </Link>
+            {rightSlot}
+          </>
+        ) : rightSlot ? (
+          rightSlot
+        ) : (
+          <>
+            <a
+              href={COMMENTER_LOGIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.btnSecondary}
+              title="Sign in with Comment Protocol to comment, upvote, and earn USDC tips"
+            >
+              Commenter Login
+            </a>
+            {onSignIn ? (
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                onClick={onSignIn}
+                disabled={syncingAuth}
+                title="Sign in with RateMyMusic to post tracks, fund USDC bounties, and message listeners"
+              >
+                {syncingAuth ? "Connecting…" : "Artist Login"}
+              </button>
+            ) : (
+              <Link
+                href="/?signin=1"
+                className={styles.btnPrimary}
+                title="Sign in with RateMyMusic to post tracks, fund USDC bounties, and message listeners"
+              >
+                Artist Login
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
