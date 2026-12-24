@@ -647,8 +647,6 @@ function V2StudioInner({
         <span>ratemy.music · Drop a track. Pay for instant feedback.</span>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
           <Link href="/how-it-works">How it Works</Link>
-          <Link href="/profile">Profile &amp; DMs</Link>
-          <Link href="/dashboard">Advanced Studio</Link>
           <Link href="/discover">Discover</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

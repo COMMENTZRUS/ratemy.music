@@ -289,6 +289,13 @@ function DashboardInner() {
             <Link href="/profile" className="btn btn-secondary btn-sm">
               Profile &amp; DMs
             </Link>
+            <Link
+              href="/dashboard#advanced-studio"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setActiveTab("requests")}
+            >
+              Advanced Studio
+            </Link>
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
               Sign out
             </button>
@@ -341,7 +348,7 @@ function DashboardInner() {
         </section>
       ) : (
         <>
-          <div className="tabs" role="tablist" aria-label="Studio sections">
+          <div id="advanced-studio" className="tabs" role="tablist" aria-label="Studio sections">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -424,6 +431,42 @@ function DashboardInner() {
           ) : null}
         </>
       )}
+
+      <nav
+        aria-label="Dashboard internal links"
+        className="panel"
+        style={{
+          marginTop: "1.25rem",
+          padding: "0.85rem 1.1rem",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+        }}
+      >
+        <span className="muted" style={{ fontSize: "0.85rem" }}>
+          Dashboard shortcuts
+        </span>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          <Link href="/" className="btn btn-secondary btn-sm">
+            Home Studio
+          </Link>
+          <Link href="/?view=mine" className="btn btn-secondary btn-sm">
+            My Links
+          </Link>
+          <Link href="/profile" className="btn btn-secondary btn-sm">
+            Profile &amp; DMs
+          </Link>
+          <Link
+            href="/dashboard#advanced-studio"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setActiveTab("requests")}
+          >
+            Advanced Studio
+          </Link>
+        </div>
+      </nav>
 
       <ReportModal
         reportTarget={reportTarget}

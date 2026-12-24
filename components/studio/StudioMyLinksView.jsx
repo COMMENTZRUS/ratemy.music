@@ -27,7 +27,7 @@ export function StudioMyLinksView({
         </div>
         <div className={styles.pillRow}>
           <Link href="/dashboard" className={`${styles.btnSecondary} ${styles.btnSm}`}>
-            Dashboard
+            Advanced Studio
           </Link>
           <Link href="/profile" className={`${styles.btnSecondary} ${styles.btnSm}`}>
             Profile &amp; DMs

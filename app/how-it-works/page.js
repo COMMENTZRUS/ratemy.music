@@ -504,7 +504,6 @@ export default function HowItWorksPage() {
         <span>ratemy.music · Drop a track. Pay for instant feedback.</span>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
           <Link href="/">Home</Link>
-          <Link href="/dashboard">Advanced Studio</Link>
           <Link href="/discover">Discover</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

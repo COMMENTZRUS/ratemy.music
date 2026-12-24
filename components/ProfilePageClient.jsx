@@ -152,7 +152,7 @@ function ProfilePageInner({ privy }) {
               Go to Home Studio →
             </Link>
             <Link href="/dashboard" className="btn btn-secondary">
-              Open Dashboard
+              Advanced Studio
             </Link>
           </div>
         </section>
@@ -179,7 +179,7 @@ function ProfilePageInner({ privy }) {
                   My Links
                 </Link>
                 <Link href="/dashboard" className="btn btn-secondary btn-sm">
-                  Dashboard
+                  Advanced Studio
                 </Link>
                 <button
                   type="button"
