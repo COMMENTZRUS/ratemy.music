@@ -9,6 +9,7 @@ import {
   isSafeHttpUrl,
   isSafeVideoBlobUrl,
   publicReviewerHandle,
+  sanitizeDisplayName,
 } from "../lib/api/validation.js";
 import { buildFeedbackProofPayload, hashFeedbackProof } from "../lib/rmv/proof.js";
 import { computeVideoReadiness } from "../lib/rmv/readiness.js";
@@ -81,6 +82,8 @@ import {
   ensureUser,
   listPublicReviewsForRequest,
   submitReview,
+  syncProtocolUsernameIfUnset,
+  updateUserDisplayName,
   getReviewVotesSummary,
   listOpenReviewRequestsForReviewer,
   toggleReviewVote,
@@ -1474,5 +1477,25 @@ describe("Audit Waves 3 + 4 SSRF, session isolation, weighted N=4 curve & revoca
     const publicRevs = await listPublicReviewsForRequest(reqId);
     assert.equal(publicRevs.length, 1);
     assert.ok(!JSON.stringify(publicRevs[0]).toLowerCase().includes("listener@example.com"));
+  });
+
+  it("syncs Comment Protocol usernames without overwriting custom Artist names and rejects email display names", async () => {
+    assert.equal(sanitizeDisplayName("alice@example.com"), "");
+    assert.equal(sanitizeDisplayName("  Midnight   Echo \n"), "Midnight Echo");
+    assert.equal(publicReviewerHandle("usr_123456", "", "alice@example.com"), "reviewer_123456");
+    assert.equal(publicReviewerHandle("usr_123456", "", "@cp_alice"), "@cp_alice");
+
+    const { user: commenter } = await ensureUser({ privyUserId: "did:privy:sync-listener-1" });
+    await syncProtocolUsernameIfUnset(commenter.id, "@cp_listener");
+    assert.equal(commenter.display_name, "@cp_listener");
+
+    // Setting a custom Artist name must not be overwritten by later protocol sync
+    await updateUserDisplayName(commenter.id, "Midnight Echo");
+    await syncProtocolUsernameIfUnset(commenter.id, "@other_handle");
+    assert.equal(commenter.display_name, "Midnight Echo");
+
+    // Guest commenter optional display name persists safely
+    const { user: namedGuest } = await ensureGuestEmailCommenter("named@example.com", "BassHead");
+    assert.equal(namedGuest.display_name, "BassHead");
   });
 });
