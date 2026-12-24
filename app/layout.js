@@ -1,6 +1,7 @@
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/components/AppProviders";
+import { SunsetSoundscapeBg } from "@/components/SunsetSoundscapeBg";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -45,6 +46,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={inter.variable}>
       <body>
+        <SunsetSoundscapeBg />
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

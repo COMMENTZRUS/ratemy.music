@@ -21,15 +21,159 @@ body::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   background-color: #e66b62;
   background-image:
-    linear-gradient(180deg, rgba(168, 48, 96, 0.1) 0%, rgba(242, 107, 91, 0.06) 55%, rgba(255, 214, 165, 0.16) 100%),
-    url("/bg/sunset-notes.jpg");
-  background-size: auto, cover;
-  background-position: 0 0, center top;
+    radial-gradient(62% 36% at 50% 12%, rgba(255, 241, 229, 0.34) 0%, rgba(255, 241, 229, 0) 76%),
+    linear-gradient(180deg, rgba(168, 48, 96, 0.08) 0%, rgba(242, 107, 91, 0.04) 55%, rgba(120, 38, 68, 0.14) 100%),
+    url("/bg/sunset-soundscape.jpg");
+  background-size: auto, auto, cover;
+  background-position: 0 0, 0 0, center 62%;
   background-repeat: no-repeat;
+}
+
+/* Zero-JS living ambient soundscape layer */
+.rmm-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rmm-vinyl-halo {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  width: min(72vw, 760px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.65) 50%, transparent 62%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.65) 50%, transparent 62%);
+  opacity: 0.72;
+}
+
+.rmm-vinyl-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  animation: rmmVinylSpin 110s linear infinite;
+  will-change: transform;
+}
+
+.rmm-wave-ribbon {
+  position: absolute;
+  top: 10%;
+  width: min(28vw, 360px);
+  height: 62vh;
+  opacity: 0.72;
+  will-change: transform, opacity;
+  animation: rmmWaveDrift 16s ease-in-out infinite;
+}
+
+.rmm-wave-left {
+  left: -1%;
+}
+
+.rmm-wave-right {
+  right: -1%;
+  animation-delay: -8s;
+}
+
+.rmm-notes-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.rmm-note {
+  position: absolute;
+  display: block;
+  color: rgba(255, 248, 236, 0.58);
+  filter: drop-shadow(0 2px 10px rgba(255, 198, 128, 0.45));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: rmmNoteFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.rmm-note svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes rmmVinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rmmWaveDrift {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(1);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translateY(-10px) scaleY(1.035);
+    opacity: 0.86;
+  }
+}
+
+@keyframes rmmNoteFloat {
+  0% {
+    transform: translate3d(0, 26px, 0) rotate(-6deg) scale(0.92);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.68;
+  }
+  52% {
+    transform: translate3d(10px, -68px, 0) rotate(7deg) scale(1);
+    opacity: 0.62;
+  }
+  82% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(-6px, -165px, 0) rotate(-5deg) scale(0.94);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .rmm-wave-ribbon {
+    width: 44vw;
+    opacity: 0.4;
+  }
+
+  .rmm-vinyl-halo {
+    width: 105vw;
+    top: 76%;
+    opacity: 0.55;
+  }
+
+  .rmm-note:nth-child(even) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rmm-vinyl-svg,
+  .rmm-wave-ribbon,
+  .rmm-note {
+    animation: none;
+  }
+
+  .rmm-note {
+    opacity: 0.4;
+  }
 }
 
 a {
