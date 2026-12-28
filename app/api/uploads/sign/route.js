@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { getSession } from "@/lib/auth/session";
-import { checkRateLimit } from "@/lib/security/rateLimit";
+import { checkRateLimitAsync } from "@/lib/security/rateLimit";
 import { rateLimitKey } from "@/lib/api/helpers";
+import {
+  getR2Config,
+  isLosslessAudioFilename,
+  signR2PresignedUrl,
+} from "@/lib/media/storage.js";
 
 const ALLOWED_EXT = /\.(mp3|wav|flac|m4a|ogg)$/i;
 const ALLOWED_CONTENT_TYPES = [
@@ -31,7 +36,7 @@ export async function POST(req) {
   if (!session?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!checkRateLimit(rateLimitKey(req, "rmm_upload_sign", session.userId), 30, 60_000)) {
+  if (!(await checkRateLimitAsync(rateLimitKey(req, "rmm_upload_sign", session.userId), 30, 60_000))) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
@@ -53,7 +58,59 @@ export async function POST(req) {
     );
   }
 
-  const storageKey = `rmm/${session.userId}/${Date.now()}_${rawName}`;
+  const visibility = body.visibility === "public" ? "public" : "private";
+  const ts = Date.now();
+  const storageKey = `rmm/${session.userId}/${ts}_${rawName}`;
+  const lossless = isLosslessAudioFilename(rawName);
+
+  // 1. Primary offload: Cloudflare R2 ($0 egress + optional AAC/Opus streaming companion slot)
+  const r2 = getR2Config();
+  if (r2) {
+    const uploadUrl = signR2PresignedUrl({
+      method: "PUT",
+      storageKey,
+      expiresInSeconds: 900,
+      config: r2,
+    });
+    const publicUrl =
+      visibility === "public" && r2.publicBaseUrl
+        ? `${r2.publicBaseUrl}/${storageKey}`
+        : `https://${r2.endpointHost}/${r2.bucket}/${storageKey}`;
+
+    let streamStorageKey = "";
+    let streamUploadUrl = "";
+    let streamPublicUrl = "";
+    if (lossless) {
+      const baseStem = rawName.replace(/\.(wav|flac)$/i, "");
+      streamStorageKey = `rmm/${session.userId}/streams/${ts}_${baseStem}.ogg`;
+      streamUploadUrl = signR2PresignedUrl({
+        method: "PUT",
+        storageKey: streamStorageKey,
+        expiresInSeconds: 900,
+        config: r2,
+      });
+      streamPublicUrl =
+        visibility === "public" && r2.publicBaseUrl
+          ? `${r2.publicBaseUrl}/${streamStorageKey}`
+          : `https://${r2.endpointHost}/${r2.bucket}/${streamStorageKey}`;
+    }
+
+    return NextResponse.json({
+      provider: "r2",
+      storageKey,
+      uploadUrl,
+      publicUrl,
+      streamStorageKey,
+      streamUploadUrl,
+      streamPublicUrl,
+      lossless,
+      visibility,
+      expiresInSeconds: 900,
+      maxBytes: limitBytes,
+    });
+  }
+
+  // 2. Fallback: Vercel Blob with client multipart upload
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (token) {
     const clientToken = await generateClientTokenFromReadWriteToken({
@@ -66,8 +123,11 @@ export async function POST(req) {
     });
     return NextResponse.json({
       provider: "vercel-blob",
+      multipart: true,
       storageKey,
       clientToken,
+      lossless,
+      visibility,
       expiresInSeconds: 900,
       maxBytes: limitBytes,
     });
@@ -77,6 +137,8 @@ export async function POST(req) {
     provider: "mock",
     uploadUrl: `https://example-upload.invalid/${storageKey}`,
     storageKey,
+    lossless,
+    visibility,
     expiresInSeconds: 900,
     maxBytes: limitBytes,
     note: "Direct audio storage is not configured in this environment.",

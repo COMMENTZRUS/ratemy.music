@@ -1,5 +1,5 @@
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
-import { put } from "@vercel/blob/client";
+import { uploadSignedMediaFile } from "@/lib/media/uploadClient";
 import { EVM_CHAIN_CONFIG, SOLANA_NETWORK_CONFIG } from "@/lib/revenue/splitter";
 import {
   browserSolanaRpcUrl,
@@ -91,39 +91,40 @@ export async function ensureStudioVideo({
   }
 
   if (file) {
-    setBusyStage("Uploading video…");
+    setBusyStage("Uploading track…");
     const signRes = await fetch("/api/uploads/sign", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ filename: file.name, sizeBytes: file.size }),
+      body: JSON.stringify({
+        filename: file.name,
+        sizeBytes: file.size,
+        title: title.trim(),
+      }),
     });
     const signJson = await signRes.json().catch(() => ({}));
     if (!signRes.ok) throw new Error(signJson.error || "Could not prepare upload");
-    if (signJson.provider !== "vercel-blob" || !signJson.clientToken) {
-      throw new Error(signJson.note || "Video storage is not configured in this environment.");
-    }
 
     setUploadPct(4);
-    const uploaded = await put(signJson.storageKey, file, {
-      access: "public",
-      token: signJson.clientToken,
-      onUploadProgress: (evt) => {
-        if (evt?.percentage != null) {
-          setUploadPct(Math.min(85, Math.max(5, Math.round(evt.percentage * 0.85))));
-        }
+    const uploaded = await uploadSignedMediaFile({
+      signJson,
+      file,
+      onProgress: (pct) => {
+        setUploadPct(Math.min(85, Math.max(5, Math.round(pct * 0.85))));
       },
     });
     setUploadPct(88);
 
-    setBusyStage("Saving video…");
+    setBusyStage("Saving track…");
     const vRes = await fetch("/api/videos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({
-        storageKey: signJson.storageKey,
-        blobUrl: uploaded.url,
+        storageKey: uploaded.storageKey || signJson.storageKey,
+        blobUrl: uploaded.blobUrl,
+        streamUrl: uploaded.streamUrl || "",
+        thumbnailUrl: uploaded.thumbnailUrl || "",
         title: title.trim(),
         description: prompt.trim(),
         filename: file.name,
@@ -132,7 +133,7 @@ export async function ensureStudioVideo({
     });
     const vJson = await vRes.json().catch(() => ({}));
     if (!vRes.ok || !vJson.video) {
-      throw new Error(vJson.error || "Could not save video");
+      throw new Error(vJson.error || "Could not save track");
     }
     return { video: vJson.video, uploadedNewFile: true };
   }
