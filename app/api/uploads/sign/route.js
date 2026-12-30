@@ -7,6 +7,7 @@ import {
   getR2Config,
   isLosslessAudioFilename,
   signR2PresignedUrl,
+  signUploadReceipt,
 } from "@/lib/media/storage.js";
 
 const ALLOWED_EXT = /\.(mp3|wav|flac|m4a|ogg)$/i;
@@ -24,6 +25,15 @@ const ALLOWED_CONTENT_TYPES = [
   "audio/ogg",
   "application/ogg",
 ];
+
+function inferAudioContentType(filename) {
+  const lower = String(filename || "").toLowerCase();
+  if (lower.endsWith(".wav")) return "audio/wav";
+  if (lower.endsWith(".flac")) return "audio/flac";
+  if (lower.endsWith(".m4a")) return "audio/mp4";
+  if (lower.endsWith(".ogg")) return "audio/ogg";
+  return "audio/mpeg";
+}
 
 function maxBytes() {
   const mb = Number(process.env.RMM_MAX_UPLOAD_MB || process.env.RMV_MAX_UPLOAD_MB || 250);
@@ -50,59 +60,66 @@ export async function POST(req) {
       { status: 400 },
     );
   }
+
   const limitBytes = maxBytes();
-  if (body.sizeBytes != null && Number(body.sizeBytes) > limitBytes) {
+  const sizeBytes = Number(body.sizeBytes);
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+    return NextResponse.json(
+      { error: "A valid positive file size (sizeBytes) is required." },
+      { status: 400 },
+    );
+  }
+  if (sizeBytes > limitBytes) {
     return NextResponse.json(
       { error: `File exceeds maximum size of ${Math.round(limitBytes / (1024 * 1024))} MB.` },
       { status: 400 },
     );
   }
+  const cleanSizeBytes = Math.floor(sizeBytes);
+
+  const requestedType = String(body.contentType || "").split(";")[0].trim().toLowerCase();
+  if (requestedType && !ALLOWED_CONTENT_TYPES.includes(requestedType)) {
+    return NextResponse.json(
+      { error: "Unsupported audio content type." },
+      { status: 400 },
+    );
+  }
+  const contentType = requestedType || inferAudioContentType(rawName);
 
   const visibility = body.visibility === "public" ? "public" : "private";
   const ts = Date.now();
   const storageKey = `rmm/${session.userId}/${ts}_${rawName}`;
   const lossless = isLosslessAudioFilename(rawName);
 
-  // 1. Primary offload: Cloudflare R2 ($0 egress + optional AAC/Opus streaming companion slot)
+  // 1. Primary offload: Cloudflare R2 ($0 egress + SigV4 presigned PUT with bound content-length & content-type)
   const r2 = getR2Config();
   if (r2) {
     const uploadUrl = signR2PresignedUrl({
       method: "PUT",
       storageKey,
       expiresInSeconds: 900,
+      contentType,
+      contentLength: cleanSizeBytes,
       config: r2,
     });
     const publicUrl =
       visibility === "public" && r2.publicBaseUrl
         ? `${r2.publicBaseUrl}/${storageKey}`
         : `https://${r2.endpointHost}/${r2.bucket}/${storageKey}`;
-
-    let streamStorageKey = "";
-    let streamUploadUrl = "";
-    let streamPublicUrl = "";
-    if (lossless) {
-      const baseStem = rawName.replace(/\.(wav|flac)$/i, "");
-      streamStorageKey = `rmm/${session.userId}/streams/${ts}_${baseStem}.ogg`;
-      streamUploadUrl = signR2PresignedUrl({
-        method: "PUT",
-        storageKey: streamStorageKey,
-        expiresInSeconds: 900,
-        config: r2,
-      });
-      streamPublicUrl =
-        visibility === "public" && r2.publicBaseUrl
-          ? `${r2.publicBaseUrl}/${streamStorageKey}`
-          : `https://${r2.endpointHost}/${r2.bucket}/${streamStorageKey}`;
-    }
+    const uploadReceipt = signUploadReceipt({
+      userId: session.userId,
+      provider: "r2",
+      storageKey,
+      expiresInSeconds: 900,
+    });
 
     return NextResponse.json({
       provider: "r2",
       storageKey,
       uploadUrl,
       publicUrl,
-      streamStorageKey,
-      streamUploadUrl,
-      streamPublicUrl,
+      contentType,
+      uploadReceipt,
       lossless,
       visibility,
       expiresInSeconds: 900,
@@ -121,11 +138,19 @@ export async function POST(req) {
       allowedContentTypes: ALLOWED_CONTENT_TYPES,
       allowOverwrite: false,
     });
+    const uploadReceipt = signUploadReceipt({
+      userId: session.userId,
+      provider: "vercel-blob",
+      storageKey,
+      expiresInSeconds: 900,
+    });
     return NextResponse.json({
       provider: "vercel-blob",
       multipart: true,
       storageKey,
       clientToken,
+      contentType,
+      uploadReceipt,
       lossless,
       visibility,
       expiresInSeconds: 900,
@@ -137,6 +162,7 @@ export async function POST(req) {
     provider: "mock",
     uploadUrl: `https://example-upload.invalid/${storageKey}`,
     storageKey,
+    contentType,
     lossless,
     visibility,
     expiresInSeconds: 900,

@@ -111,14 +111,14 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
   async function handleStep1Upload(e) {
     e.preventDefault();
     if (!title.trim()) {
-      flash?.("error", "Enter a title for your video.");
+      flash?.("error", "Enter a title for your track.");
       return;
     }
 
     if (sourceMode === "youtube") {
       const ytId = extractYouTubeVideoId(youtubeUrl);
       if (!ytId) {
-        flash?.("error", "Paste a valid YouTube link (youtube.com/watch, youtu.be, or Shorts).");
+        flash?.("error", "Paste a valid YouTube or YouTube Music link (youtube.com/watch, music.youtube.com/watch, or youtu.be).");
         return;
       }
       setUploading(true);
@@ -136,15 +136,15 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
         });
         const vJson = await vRes.json().catch(() => ({}));
         if (!vRes.ok || !vJson.video) {
-          throw new Error(vJson.error || "Failed to link YouTube video");
+          throw new Error(vJson.error || "Failed to link YouTube track");
         }
         setSelectedVideo(vJson.video);
         setYoutubeUrl("");
         onPublished?.();
-        flash?.("ok", "YouTube video linked! Now set your USDC bounty terms.");
+        flash?.("ok", "YouTube track linked! Now set your USDC bounty terms.");
         setStep(2);
       } catch (err) {
-        flash?.("error", err?.message || "Could not link YouTube video");
+        flash?.("error", err?.message || "Could not link YouTube track");
       } finally {
         setUploading(false);
       }
@@ -152,7 +152,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
     }
 
     if (!file) {
-      flash?.("error", "Drop or choose a video file (.mp4, .webm, .mov, or .mkv).");
+      flash?.("error", "Drop or choose an audio file (.mp3, .wav, .flac, .m4a, or .ogg).");
       return;
     }
 
@@ -187,6 +187,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
           blobUrl: uploaded.blobUrl,
           streamUrl: uploaded.streamUrl || "",
           thumbnailUrl: uploaded.thumbnailUrl || "",
+          uploadReceipt: uploaded.uploadReceipt || signJson.uploadReceipt || "",
           title: title.trim(),
           description: description.trim(),
           filename: file.name,
@@ -195,14 +196,14 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
       });
       const vJson = await vRes.json().catch(() => ({}));
       if (!vRes.ok || !vJson.video) {
-        throw new Error(vJson.error || "Failed to save video metadata");
+        throw new Error(vJson.error || "Failed to save track metadata");
       }
 
       setSelectedVideo(vJson.video);
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       onPublished?.();
-      flash?.("ok", "Video uploaded! Now set your USDC bounty terms.");
+      flash?.("ok", "Track uploaded! Now set your USDC bounty terms.");
       setStep(2);
     } catch (err) {
       flash?.("error", err?.message || "Upload failed");
@@ -224,7 +225,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
   async function handlePublishLink(e) {
     e.preventDefault();
     if (!selectedVideo?.id) {
-      flash?.("error", "Upload or select a video first.");
+      flash?.("error", "Upload or select a track first.");
       setStep(1);
       return;
     }
@@ -246,7 +247,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
       });
       if (!pubRes.ok) {
         const j = await pubRes.json().catch(() => ({}));
-        throw new Error(j.error || "Could not publish video link");
+        throw new Error(j.error || "Could not publish track link");
       }
 
       // 2. Create review request linked to the video
@@ -324,10 +325,10 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
       });
       setBountyRefreshKey((k) => k + 1);
       onPublished?.();
-      flash?.("ok", "Video link published with Comment Protocol comments ready to share!");
+      flash?.("ok", "Track link published with Comment Protocol comments ready to share!");
       setStep(3);
     } catch (err) {
-      flash?.("error", err?.message || "Failed to publish video link.");
+      flash?.("error", err?.message || "Failed to publish track link.");
     } finally {
       setPublishing(false);
     }
@@ -352,9 +353,9 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
     <section className="panel" style={{ marginBottom: 0 }}>
       <div className="item-card__head" style={{ marginBottom: "0.75rem" }}>
         <div>
-          <h2 style={{ marginBottom: "0.2rem" }}>Add New Video &amp; Publish Link</h2>
+          <h2 style={{ marginBottom: "0.2rem" }}>Add New Track &amp; Publish Link</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Upload your video, set ETH or Solana USDC bounty terms for commenters (
+            Upload your track, set ETH or Solana USDC bounty terms for listeners (
             {PLATFORM_FEE_PERCENT}% platform fee), and get a shareable link with Comment Protocol
             comments embedded.
           </p>
@@ -373,7 +374,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
         }}
       >
         {[
-          { n: 1, label: "1. Upload video" },
+          { n: 1, label: "1. Upload track" },
           { n: 2, label: "2. Set USDC bounty terms" },
           { n: 3, label: "3. Publish & share link" },
         ].map((s) => {
@@ -400,9 +401,9 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                   ? "2px solid #d94664"
                   : isDone
                     ? "1px solid rgba(25, 135, 84, 0.45)"
-                    : "1px solid rgba(112, 155, 180, 0.3)",
+                    : "1px solid rgba(217, 70, 100, 0.28)",
                 background: isActive
-                  ? "rgba(27, 109, 150, 0.1)"
+                  ? "rgba(217, 70, 100, 0.1)"
                   : isDone
                     ? "rgba(25, 135, 84, 0.08)"
                     : "rgba(255, 255, 255, 0.65)",
@@ -419,7 +420,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
         })}
       </div>
 
-      {/* STEP 1: DRAG & DROP VIDEO UPLOAD OR YOUTUBE LINK */}
+      {/* STEP 1: DRAG & DROP TRACK UPLOAD OR YOUTUBE LINK */}
       {step === 1 ? (
         <div>
           <form onSubmit={handleStep1Upload}>
@@ -429,36 +430,36 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                 className={sourceMode === "file" ? "btn btn-sm btn-primary" : "btn btn-sm btn-secondary"}
                 onClick={() => setSourceMode("file")}
               >
-                Upload Video File
+                Upload Audio File
               </button>
               <button
                 type="button"
                 className={sourceMode === "youtube" ? "btn btn-sm btn-primary" : "btn btn-sm btn-secondary"}
                 onClick={() => setSourceMode("youtube")}
               >
-                YouTube Link
+                YouTube / YT Music Link
               </button>
             </div>
 
             {sourceMode === "youtube" ? (
               <div className="field">
-                <label htmlFor="wiz-yt-url">YouTube video or Shorts URL</label>
+                <label htmlFor="wiz-yt-url">YouTube or YouTube Music URL</label>
                 <input
                   id="wiz-yt-url"
                   type="url"
-                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  placeholder="https://music.youtube.com/watch?v=... or https://youtu.be/..."
                   value={youtubeUrl}
                   onChange={(e) => setYoutubeUrl(e.target.value)}
                 />
                 {youtubeUrl.trim() && !extractYouTubeVideoId(youtubeUrl) ? (
                   <p className="muted" style={{ color: "#a11938", margin: "0.35rem 0 0", fontSize: "0.82rem" }}>
-                    Enter a valid youtube.com/watch, youtu.be, or youtube.com/shorts link.
+                    Enter a valid youtube.com/watch, music.youtube.com/watch, or youtu.be link.
                   </p>
                 ) : null}
               </div>
             ) : (
               <div className="field">
-                <label htmlFor="wiz-file">Drop your video here</label>
+                <label htmlFor="wiz-file">Drop your track here</label>
                 <div
                   className={dragging ? "video-dropzone video-dropzone--active" : "video-dropzone"}
                   role="button"
@@ -578,8 +579,8 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
               <button type="submit" className="btn btn-cta-xl" disabled={uploading}>
                 {uploading
                   ? uploadPct > 0
-                    ? `Uploading video (${uploadPct}%)…`
-                    : "Uploading video…"
+                    ? `Uploading track (${uploadPct}%)…`
+                    : "Uploading track…"
                   : "Upload & continue to USDC terms →"}
               </button>
             </div>
@@ -594,7 +595,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                   marginTop: "0.6rem",
                   height: 8,
                   borderRadius: 999,
-                  background: "rgba(112, 155, 180, 0.25)",
+                  background: "rgba(217, 70, 100, 0.2)",
                   overflow: "hidden",
                   maxWidth: 380,
                 }}
@@ -616,11 +617,11 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
               style={{
                 marginTop: "1rem",
                 paddingTop: "0.85rem",
-                borderTop: "1px dashed rgba(112, 155, 180, 0.35)",
+                borderTop: "1px dashed rgba(217, 70, 100, 0.3)",
               }}
             >
               <div className="field" style={{ maxWidth: 420, marginBottom: 0 }}>
-                <label htmlFor="wiz-existing">Or use an already-uploaded video</label>
+                <label htmlFor="wiz-existing">Or use an already-uploaded track</label>
                 <select
                   id="wiz-existing"
                   defaultValue=""
@@ -628,7 +629,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                     if (e.target.value) handleSelectExisting(e.target.value);
                   }}
                 >
-                  <option value="">Choose from your uploaded videos…</option>
+                  <option value="">Choose from your uploaded tracks…</option>
                   {videos.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.title}
@@ -641,18 +642,18 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
         </div>
       ) : null}
 
-      {/* STEP 2: SET USDC BOUNTY TERMS FOR COMMENTERS */}
+      {/* STEP 2: SET USDC BOUNTY TERMS FOR LISTENERS */}
       {step === 2 && selectedVideo ? (
         <form onSubmit={handlePublishLink}>
           <div className="summary-box" style={{ marginBottom: "0.9rem" }}>
-            <strong>Selected video:</strong> {selectedVideo.title}{" "}
+            <strong>Selected track:</strong> {selectedVideo.title}{" "}
             <button
               type="button"
               className="btn btn-sm btn-secondary"
               style={{ marginLeft: 8 }}
               onClick={() => setStep(1)}
             >
-              Change video
+              Change track
             </button>
           </div>
 
@@ -922,7 +923,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
             </>
           ) : (
             <p className="muted">
-              Publishing without a bounty — anyone with your link can watch and post Comment
+              Publishing without a bounty — anyone with your link can listen and post Comment
               Protocol comments for free.
             </p>
           )}
@@ -932,7 +933,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
               ← Back
             </button>
             <button type="submit" className="btn btn-cta-xl" disabled={publishing}>
-              {publishing ? "Publishing link…" : "Publish video link →"}
+              {publishing ? "Publishing link…" : "Publish track link →"}
             </button>
           </div>
         </form>
@@ -942,13 +943,13 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
       {step === 3 && published ? (
         <div style={{ display: "grid", gap: "1rem" }}>
           <div className="msg ok">
-            <strong>Your video link is live and ready to share!</strong> Comment Protocol comments
-            are already embedded below your video.
+            <strong>Your track link is live and ready to share!</strong> Comment Protocol comments
+            are already embedded below your track.
           </div>
 
           <div className="summary-box">
             <div className="field" style={{ marginBottom: "0.6rem" }}>
-              <label htmlFor="wiz-share-url">Shareable video link</label>
+              <label htmlFor="wiz-share-url">Shareable track link</label>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 <input
                   id="wiz-share-url"
@@ -962,13 +963,13 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                   className="btn btn-primary"
                   onClick={() => copyUrl("video", published.videoShareUrl)}
                 >
-                  {copiedKey === "video" ? "Copied ✓" : "Copy video link"}
+                  {copiedKey === "video" ? "Copied ✓" : "Copy track link"}
                 </button>
                 <Link
                   href={`/tracks/${encodeURIComponent(published.video.id)}`}
                   className="btn btn-secondary"
                 >
-                  Open video page ↗
+                  Open track page ↗
                 </Link>
               </div>
             </div>
@@ -988,7 +989,7 @@ export function CreateVideoLinkWizard({ videos = [], onPublished, flash }) {
                 Open review page ↗
               </Link>
               <button type="button" className="btn btn-sm btn-secondary" onClick={resetWizard}>
-                + Add another video
+                + Add another track
               </button>
             </div>
           </div>

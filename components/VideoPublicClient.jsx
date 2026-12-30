@@ -93,12 +93,12 @@ export function VideoPublicClient({ videoId }) {
         const j = await res.json().catch(() => ({}));
         if (signal?.aborted) return;
         if (!res.ok) {
-          setError(j.error || "Video not found or private.");
+          setError(j.error || "Track not found or private.");
           return;
         }
         setData(j);
       } catch (e) {
-        if (!signal?.aborted) setError(e?.message || "Could not load video.");
+        if (!signal?.aborted) setError(e?.message || "Could not load track.");
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -195,10 +195,10 @@ export function VideoPublicClient({ videoId }) {
         type: "ok",
         text:
           nextVisibility === "public"
-            ? "Video is now Public and visible on Watch & Comment / Discover."
+            ? "Track is now Public and visible on Listen & Comment / Discover."
             : nextRequireCode
-              ? "Video is Private and gated with one-time access codes."
-              : "Video is a Private direct link (hidden from the site).",
+              ? "Track is Private and gated with one-time access codes."
+              : "Track is a Private direct link (hidden from the site).",
       });
       await load();
     } catch (err) {
@@ -267,13 +267,13 @@ export function VideoPublicClient({ videoId }) {
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setDeleteError(j.error || "Could not delete video.");
+        setDeleteError(j.error || "Could not delete track.");
         return;
       }
       router.push("/?view=mine");
       router.refresh();
     } catch (err) {
-      setDeleteError(err?.message || "Could not delete video.");
+      setDeleteError(err?.message || "Could not delete track.");
     } finally {
       setDeletingVideo(false);
     }
@@ -283,7 +283,7 @@ export function VideoPublicClient({ videoId }) {
     return (
       <div className="site">
         <SiteHeader />
-        <p className="muted">Loading video…</p>
+        <p className="muted">Loading track…</p>
       </div>
     );
   }
@@ -293,9 +293,9 @@ export function VideoPublicClient({ videoId }) {
       <div className="site">
         <SiteHeader />
         <section className="panel">
-          <h1>Video unavailable</h1>
+          <h1>Track unavailable</h1>
           <p className="msg error" role="alert">
-            {error || "Video not found."}
+            {error || "Track not found."}
           </p>
           <p style={{ marginTop: "0.75rem" }}>
             <Link href="/discover" className="btn btn-secondary">
@@ -408,16 +408,16 @@ export function VideoPublicClient({ videoId }) {
               <>
                 <UsdcTipButton
                   recipientUserId={video.creatorUserId}
-                  recipientHandle={video.creatorHandle || "creator"}
+                  recipientHandle={video.creatorHandle || "artist"}
                   videoId={video.id}
                   isOwn={data.isOwner}
-                  buttonLabel="💰 Tip Creator"
+                  buttonLabel="💰 Tip Artist"
                 />
                 <Link
                   href={`/profile?dm=${encodeURIComponent(video.creatorUserId)}`}
                   className="btn btn-secondary btn-sm"
                 >
-                  ✉ Message creator
+                  ✉ Message artist
                 </Link>
               </>
             ) : null}
@@ -465,7 +465,7 @@ export function VideoPublicClient({ videoId }) {
                     setDeleteError("");
                   }}
                 >
-                  Delete video
+                  Delete track
                 </button>
               )
             ) : null}
@@ -517,7 +517,7 @@ export function VideoPublicClient({ videoId }) {
         {openRequests.length > 0 ? (
           <div style={{ marginTop: "0.75rem" }}>
             <p className="muted" style={{ margin: "0 0 0.4rem", fontSize: "0.85rem" }}>
-              Active peer review requests for this video:
+              Active peer review requests for this track:
             </p>
             <div className="cta-row">
               {openRequests.map((r) => (
@@ -526,7 +526,7 @@ export function VideoPublicClient({ videoId }) {
                   href={`/review-requests/${encodeURIComponent(r.id)}`}
                   className="btn btn-sm btn-secondary"
                 >
-                  {r.reviewMode === "hook" ? `Hook review (${r.hookSeconds}s)` : "Full review"} ↗
+                  {r.reviewMode === "hook" ? `Intro hook review (${r.hookSeconds}s)` : "Full review"} ↗
                 </Link>
               ))}
             </div>

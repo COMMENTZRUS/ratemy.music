@@ -115,7 +115,7 @@ export function WalletPickerModal({
               Choose Wallet to Fund Pool
             </h2>
             <p className={styles.sub}>
-              Pick the wallet holding your USDC. Your video publishes right after the deposit confirms.
+              Pick the wallet holding your USDC. Your track publishes right after the deposit confirms.
             </p>
           </div>
           <button

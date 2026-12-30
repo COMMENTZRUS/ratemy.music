@@ -30,11 +30,11 @@ export function MyVideosTab({
   async function handleUpload(e) {
     e.preventDefault();
     if (!title.trim()) {
-      flash("error", "Enter a video title.");
+      flash("error", "Enter a track title.");
       return;
     }
     if (!file) {
-      flash("error", "Choose a video file (.mp4, .webm, .mov, or .mkv).");
+      flash("error", "Choose an audio file (.mp3, .wav, .flac, .m4a, or .ogg).");
       return;
     }
     setUploading(true);
@@ -69,6 +69,7 @@ export function MyVideosTab({
           blobUrl: uploaded.blobUrl,
           streamUrl: uploaded.streamUrl || "",
           thumbnailUrl: uploaded.thumbnailUrl || "",
+          uploadReceipt: uploaded.uploadReceipt || signJson.uploadReceipt || "",
           title: title.trim(),
           description: description.trim(),
           filename: file.name,
@@ -77,7 +78,7 @@ export function MyVideosTab({
       });
       const vJson = await vRes.json().catch(() => ({}));
       if (!vRes.ok) {
-        throw new Error(vJson.error || "Failed to save video metadata");
+        throw new Error(vJson.error || "Failed to save track metadata");
       }
 
       setTitle("");
@@ -88,7 +89,7 @@ export function MyVideosTab({
         onUploaded?.(vJson.video.id);
       }
       await refreshLists();
-      flash("ok", "Video uploaded! You can now publish a review request.");
+      flash("ok", "Track uploaded! You can now publish a review request.");
     } catch (err) {
       flash("error", err?.message || "Upload failed");
     } finally {
@@ -110,9 +111,9 @@ export function MyVideosTab({
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Update failed");
       await refreshLists();
-      flash("ok", next ? "Video is now visible on Discover." : "Video set to private.");
+      flash("ok", next ? "Track is now visible on Discover." : "Track set to private.");
     } catch (err) {
-      flash("error", err?.message || "Could not update video visibility.");
+      flash("error", err?.message || "Could not update track visibility.");
     } finally {
       setBusyAction("");
     }
@@ -132,7 +133,7 @@ export function MyVideosTab({
       await refreshLists();
       flash("ok", `Deleted "${video.title}".`);
     } catch (err) {
-      flash("error", err?.message || "Could not delete video.");
+      flash("error", err?.message || "Could not delete track.");
     } finally {
       setBusyAction("");
     }
@@ -141,7 +142,7 @@ export function MyVideosTab({
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
       <section className="panel" style={{ marginBottom: 0 }}>
-        <h2>Upload a video cut</h2>
+        <h2>Upload an audio track</h2>
         <form onSubmit={handleUpload}>
           <div className="field">
             <label htmlFor="vid-title">Title</label>
@@ -149,7 +150,7 @@ export function MyVideosTab({
               id="vid-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Q4 Product Launch Ad — Cut A"
+              placeholder="e.g. Midnight Drive — Mix v3"
             />
           </div>
           <div className="field">
@@ -158,7 +159,7 @@ export function MyVideosTab({
               id="vid-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Target platform, target audience, what changed in this cut…"
+              placeholder="Genre, target vibe, what changed in this mix…"
             />
           </div>
           <div className="field">
@@ -300,7 +301,7 @@ export function MyVideosTab({
                         disabled={busyAction === `delvid:${v.id}`}
                         onClick={() => setConfirmDeleteVideoId(v.id)}
                       >
-                        Delete video
+                        Delete track
                       </button>
                     )}
                   </div>

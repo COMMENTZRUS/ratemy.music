@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import {
@@ -110,8 +110,14 @@ function V2StudioInner({
   const [walletPickerOpen, setWalletPickerOpen] = useState(false);
   const [published, setPublished] = useState(null);
   const [bountyRefreshKey, setBountyRefreshKey] = useState(0);
+  const draftCampaignRef = useRef(draftCampaign);
+
+  useEffect(() => {
+    draftCampaignRef.current = draftCampaign;
+  }, [draftCampaign]);
 
   const clearDraftState = useCallback(() => {
+    draftCampaignRef.current = null;
     setDraftCampaign(null);
     setPendingFundTx(null);
   }, []);
@@ -119,13 +125,12 @@ function V2StudioInner({
   const handleVideoDeletedCleanup = useCallback((videoId) => {
     setSelectedExistingVideo((curr) => (curr?.id === videoId ? null : curr));
     setPublished((curr) => (curr?.video?.id === videoId ? null : curr));
-    setDraftCampaign((curr) => {
-      if (curr?.videoId === videoId) {
-        setPendingFundTx((ptx) => (ptx?.requestId === curr.requestId ? null : ptx));
-        return null;
-      }
-      return curr;
-    });
+    const currentDraft = draftCampaignRef.current;
+    if (currentDraft?.videoId === videoId) {
+      draftCampaignRef.current = null;
+      setDraftCampaign(null);
+      setPendingFundTx((ptx) => (ptx?.requestId === currentDraft.requestId ? null : ptx));
+    }
   }, []);
 
   const auth = useStudioAuthAndVideos({
@@ -206,7 +211,7 @@ function V2StudioInner({
       return;
     }
     if (!hasVideoReady) {
-      auth.flash("error", "Add a video first.");
+      auth.flash("error", "Add a track first.");
       setStep(1);
       return;
     }
@@ -342,7 +347,7 @@ function V2StudioInner({
 
   async function finalizeAndPublish(targetVideo, requestId, isFunded, fundedTxRef = "") {
     if (!targetVideo?.id) {
-      throw new Error("Video selection is missing — pick or upload your video again.");
+      throw new Error("Track selection is missing — pick or upload your track again.");
     }
     const { isPublicLink, codeGated, initialCodes } = await publishStudioVideoLink({
       videoId: targetVideo.id,
@@ -380,9 +385,9 @@ function V2StudioInner({
       isFunded
         ? `Prize pool funded ($${(grossCents / 100).toFixed(2)} USDC) & your link is live!`
         : isPublicLink
-          ? "Your public video link is live on the site and ready to share!"
+          ? "Your public track link is live on the site and ready to share!"
           : codeGated
-            ? "Your private video link & one-time access code are ready to share!"
+            ? "Your private track link & one-time access code are ready to share!"
             : "Your private direct link is ready to share!",
     );
     void Promise.all([auth.refreshMyVideos(), auth.refreshDiscover()]);

@@ -175,7 +175,7 @@ export function DirectMessagesPanel({
       return;
     }
     if (!newBody.trim() && !newInviteVideoId) {
-      notify("error", "Write a message or attach a video invite.");
+      notify("error", "Write a message or attach a track invite.");
       return;
     }
     setStarting(true);
@@ -222,7 +222,7 @@ export function DirectMessagesPanel({
     e.preventDefault();
     if (!selectedThreadId) return;
     if (!replyBody.trim() && !replyInviteVideoId) {
-      notify("error", "Type a message or attach a video invite.");
+      notify("error", "Type a message or attach a track invite.");
       return;
     }
     setSending(true);
@@ -308,10 +308,10 @@ export function DirectMessagesPanel({
         <form
           onSubmit={handleStartThread}
           className={styles.dmCard}
-          style={{ marginBottom: "1rem", background: "#f7fbff" }}
+          style={{ marginBottom: "1rem", background: "#fff7f2" }}
         >
           <h3 className={styles.dmCardTitle} style={{ marginBottom: "0.65rem" }}>
-            Start a conversation or send a private video invite
+            Start a conversation or send a private track invite
           </h3>
           <div className="field">
             <label htmlFor="dm-peer-search">Find user or reviewer</label>
@@ -340,7 +340,7 @@ export function DirectMessagesPanel({
               {filteredDirectory.map((u) => (
                 <option key={u.userId} value={u.userId}>
                   {u.handle}
-                  {u.reviewedMyVideo ? " ★ reviewed your video" : ""}
+                  {u.reviewedMyVideo ? " ★ reviewed your track" : ""}
                   {u.specialties ? ` — ${u.specialties.slice(0, 48)}` : ""}
                 </option>
               ))}
@@ -350,12 +350,12 @@ export function DirectMessagesPanel({
           {videos.length > 0 ? (
             <div className={styles.dmInviteControls} style={{ marginBottom: "0.75rem" }}>
               <select
-                aria-label="Attach video invite"
+                aria-label="Attach track invite"
                 className={styles.dmSelect}
                 value={newInviteVideoId}
                 onChange={(e) => setNewInviteVideoId(e.target.value)}
               >
-                <option value="">Optional: attach a video invite…</option>
+                <option value="">Optional: attach a track invite…</option>
                 {videos.map((v) => {
                   const isPriv =
                     (v.visibility || (v.is_public || v.isPublic ? "public" : "private")) === "private";
@@ -387,7 +387,7 @@ export function DirectMessagesPanel({
               rows={3}
               value={newBody}
               onChange={(e) => setNewBody(e.target.value)}
-              placeholder="Thanks for your feedback! Want to review my next private cut?"
+              placeholder="Thanks for your feedback! Want to listen to my next private mix?"
             />
           </div>
           <div className="cta-row">
@@ -424,7 +424,7 @@ export function DirectMessagesPanel({
               <p className="muted" style={{ fontSize: "0.84rem" }}>Loading inbox…</p>
             ) : threads.length === 0 ? (
               <p className="muted" style={{ fontSize: "0.84rem", margin: 0 }}>
-                No conversations yet. Click <strong>+ New Message / Invite</strong> to reach out to a reviewer or creator.
+                No conversations yet. Click <strong>+ New Message / Invite</strong> to reach out to a listener or artist.
               </p>
             ) : (
               <div className={styles.dmThreadList}>
@@ -456,11 +456,11 @@ export function DirectMessagesPanel({
         <div className={`${styles.dmCard} ${styles.dmConversation}`}>
           {!selectedThreadId ? (
             <div className={styles.dmEmpty}>
-              Select a conversation on the left or click <strong>+ New Message / Invite</strong> to send a direct message or private one-time video invite.
+              Select a conversation on the left or click <strong>+ New Message / Invite</strong> to send a direct message or private one-time track invite.
             </div>
           ) : (
             <>
-              <div className={styles.dmCardHead} style={{ borderBottom: "1px solid rgba(14,132,204,0.14)", paddingBottom: "0.55rem" }}>
+              <div className={styles.dmCardHead} style={{ borderBottom: "1px solid rgba(217,70,100,0.16)", paddingBottom: "0.55rem" }}>
                 <h3 className={styles.dmCardTitle}>
                   Chat with {activeThread?.peerHandle || "member"}
                 </h3>
@@ -478,7 +478,7 @@ export function DirectMessagesPanel({
                 {loadingMsgs && messages.length === 0 ? (
                   <p className="muted" style={{ fontSize: "0.84rem" }}>Loading messages…</p>
                 ) : messages.length === 0 ? (
-                  <div className={styles.dmEmpty}>No messages yet. Say hello or invite them to review a private video below!</div>
+                  <div className={styles.dmEmpty}>No messages yet. Say hello or invite them to listen to a private track below!</div>
                 ) : (
                   messages.map((m) => (
                     <div
@@ -495,7 +495,7 @@ export function DirectMessagesPanel({
                       {m.invite ? (
                         <div className={styles.dmInviteBox}>
                           <div className={styles.dmInviteTitle}>
-                            {m.invite.accessCode ? "🔑 Private Video Invite" : "🎬 Video Invite"}: {m.invite.title}
+                            {m.invite.accessCode ? "🔑 Private Track Invite" : "🎵 Track Invite"}: {m.invite.title}
                           </div>
                           {m.invite.accessCode ? (
                             <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
@@ -511,7 +511,7 @@ export function DirectMessagesPanel({
                           ) : null}
                           <div>
                             <Link href={m.invite.path} className="btn btn-sm btn-primary">
-                              {m.invite.accessCode ? "Open & Unlock Private Video →" : "Open Video →"}
+                              {m.invite.accessCode ? "Open & Unlock Private Track →" : "Open Track →"}
                             </Link>
                           </div>
                         </div>
@@ -526,12 +526,12 @@ export function DirectMessagesPanel({
                 {videos.length > 0 ? (
                   <div className={styles.dmInviteControls}>
                     <select
-                      aria-label="Attach private video invite"
+                      aria-label="Attach private track invite"
                       className={styles.dmSelect}
                       value={replyInviteVideoId}
                       onChange={(e) => setReplyInviteVideoId(e.target.value)}
                     >
-                      <option value="">Optional: invite to a video…</option>
+                      <option value="">Optional: invite to a track…</option>
                       {videos.map((v) => {
                         const isPriv =
                           (v.visibility || (v.is_public || v.isPublic ? "public" : "private")) === "private";

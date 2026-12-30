@@ -7,7 +7,11 @@ import { rateLimitKey } from "@/lib/api/helpers";
 import { checkVideoAccess, getVideoById } from "@/lib/db/repositories";
 import { privateUnlockCookieName } from "@/lib/rmv/accessCodes.js";
 import {
+  extractR2KeyFromUrl,
   getR2Config,
+  isAllowedMediaRedirectTarget,
+  isOwnedStorageUrl,
+  isVercelBlobUrl,
   signR2PresignedUrl,
   verifyPrivateMediaToken,
 } from "@/lib/media/storage.js";
@@ -16,7 +20,7 @@ import {
  * GET /api/videos/[id]/media?token=...
  * Signed playback gate for private audio tracks. Validates either a short-lived HMAC token
  * minted after access verification or the caller's own session / unlock cookie, then
- * redirects to a short-lived signed R2 URL (or Blob URL) with private no-store headers.
+ * redirects to a short-lived signed R2 URL or owned Blob URL with private no-store headers.
  */
 export async function GET(req, context) {
   if (!(await checkRateLimitAsync(rateLimitKey(req, "rmm_vid_media"), 120, 60_000))) {
@@ -34,7 +38,7 @@ export async function GET(req, context) {
 
   if (!allowed) {
     const session = await getSession();
-    const isAdmin = isRmvAdmin(session?.privyUserId);
+    const isAdmin = isRmvAdmin(session);
     const jar = await cookies();
     const unlockCookieValue = jar.get(privateUnlockCookieName(video.id))?.value || "";
     const access = await checkVideoAccess({
@@ -47,24 +51,49 @@ export async function GET(req, context) {
   }
 
   if (!allowed) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
-  const storageKey = String(video.storage_key || video.storageKey || "").trim();
+  const ownerUserId = String(video.user_id || video.userId || "").trim();
   const streamUrl = String(video.stream_url || video.streamUrl || "").trim();
   const rawUrl = streamUrl || String(video.blob_url || video.blobUrl || "").trim();
   if (!rawUrl) {
-    return NextResponse.json({ error: "Media unavailable" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Media unavailable" },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
-  let targetUrl = rawUrl;
+  let targetUrl = "";
   const r2 = getR2Config();
-  if (r2 && storageKey && rawUrl.includes(r2.publicBaseUrl || r2.endpointHost)) {
-    const keyToSign =
-      streamUrl && r2.publicBaseUrl && streamUrl.startsWith(r2.publicBaseUrl)
-        ? streamUrl.slice(r2.publicBaseUrl.length).replace(/^\/+/, "")
-        : storageKey;
-    targetUrl = signR2PresignedUrl({ method: "GET", storageKey: keyToSign, expiresInSeconds: 1800, config: r2 });
+  if (r2) {
+    const r2Key = extractR2KeyFromUrl(rawUrl, r2);
+    if (r2Key) {
+      if (!ownerUserId || r2Key.startsWith(`rmm/${ownerUserId}/`)) {
+        targetUrl = signR2PresignedUrl({
+          method: "GET",
+          storageKey: r2Key,
+          expiresInSeconds: 1800,
+          config: r2,
+        });
+      }
+    }
+  }
+
+  if (!targetUrl && isVercelBlobUrl(rawUrl)) {
+    if (!ownerUserId || isOwnedStorageUrl(rawUrl, ownerUserId, { r2 })) {
+      targetUrl = rawUrl;
+    }
+  }
+
+  if (!targetUrl || !isAllowedMediaRedirectTarget(targetUrl, { r2 })) {
+    return NextResponse.json(
+      { error: "Invalid media redirect target" },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
   return NextResponse.redirect(targetUrl, {

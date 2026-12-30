@@ -26,7 +26,11 @@ const MILESTONES = [
 const WAVE_BARS = [24, 46, 72, 38, 86, 60, 92, 44, 68, 82, 50, 94, 58, 76, 36, 64, 84, 42, 70, 32, 56, 78, 48, 28];
 
 function isSafeHttp(url) {
-  return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("\\\\")) return false;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  return /^\/api\/videos\/[^/?#\\]+\/media(?:[?#]|$)/i.test(trimmed);
 }
 
 function guessAudioMime(url) {
@@ -461,6 +465,59 @@ function SunsetAudioPlayerInner({
     }
   }, []);
 
+  const isAd = phase === "ad" && Boolean(activeSlot);
+  const resolvedSources = useMemo(() => {
+    if (!manifest) return [];
+    const rawSources =
+      isAd && activeSlot?.creative?.sources?.length ? activeSlot.creative.sources : manifest.sources || [];
+    return rawSources
+      .map((s) => {
+        const rawSrc = typeof s?.src === "string" ? s.src.trim() : "";
+        if (!rawSrc || rawSrc.startsWith("//") || rawSrc.startsWith("\\\\")) {
+          return { ...s, src: "" };
+        }
+        const skipPanoramaResolve = (!isAd && Boolean(manifest.isDirectFallback)) || rawSrc.startsWith("/api/");
+        const resolved = skipPanoramaResolve
+          ? isSafeHttp(rawSrc)
+            ? rawSrc
+            : ""
+          : resolvePanoramaAssetUrl(rawSrc);
+        return { ...s, src: resolved };
+      })
+      .filter((s) => Boolean(s.src));
+  }, [manifest, isAd, activeSlot]);
+
+  const primarySrc = resolvedSources[0]?.src || "";
+
+  // Autoplay pre-roll/mid-roll/post-roll ads with wall-clock fallback so ads never deadlock playback
+  useEffect(() => {
+    if (phase !== "ad" || !activeSlot) return undefined;
+    if (resolvedSources.length === 0) {
+      finishAd();
+      return undefined;
+    }
+    const a = audioRef.current;
+    if (a) {
+      const playPromise = a.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => finishAd());
+      }
+    }
+    const startupTimer = setTimeout(() => {
+      if (adElapsedRef.current < 0.25) {
+        finishAd();
+      }
+    }, 6_000);
+    const maxMs = Math.max(10, Math.min(Number(adPolicy.maxAdDurationSec) || 120, 120)) * 1_000;
+    const hardCapTimer = setTimeout(() => {
+      finishAd();
+    }, maxMs + 2_000);
+    return () => {
+      clearTimeout(startupTimer);
+      clearTimeout(hardCapTimer);
+    };
+  }, [phase, activeSlot, finishAd, adPolicy.maxAdDurationSec, resolvedSources.length]);
+
   if (phase === "loading") {
     return (
       <div className="muted" style={{ padding: compact ? "0.5rem 0" : "0.75rem 0" }}>
@@ -476,13 +533,6 @@ function SunsetAudioPlayerInner({
       </div>
     );
   }
-
-  const isAd = phase === "ad" && Boolean(activeSlot);
-  const rawSources =
-    isAd && activeSlot.creative?.sources?.length ? activeSlot.creative.sources : manifest.sources || [];
-  const resolvedSources = rawSources
-    .map((s) => ({ ...s, src: resolvePanoramaAssetUrl(s.src) }))
-    .filter((s) => Boolean(s.src));
 
   const canSkip = isAd && adElapsedSec >= adPolicy.skipAfterSec;
   const skipRemaining = Math.max(0, Math.ceil(adPolicy.skipAfterSec - adElapsedSec));
@@ -602,13 +652,19 @@ function SunsetAudioPlayerInner({
         </div>
 
         <audio
-          key={`${isAd ? `ad-${activeSlot?.slotId}` : `content-${manifest.videoId}`}`}
+          key={`${isAd ? `ad-${activeSlot?.slotId}` : `content-${manifest.videoId}`}-${primarySrc || "none"}`}
           ref={audioRef}
           controls={!isAd}
           preload="metadata"
           muted={isAd}
           style={{ width: "100%", height: 42, display: "block", borderRadius: 999 }}
           onLoadedMetadata={handleLoadedMetadata}
+          onCanPlay={() => {
+            if (phase === "ad" && audioRef.current?.paused) {
+              const p = audioRef.current.play();
+              if (p && typeof p.catch === "function") p.catch(() => finishAd());
+            }
+          }}
           onPause={() => {
             lastAdTickRef.current = 0;
           }}

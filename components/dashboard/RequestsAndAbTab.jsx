@@ -50,13 +50,14 @@ export function RequestsAndAbTab({
   const [bountyDrafts, setBountyDrafts] = useState({});
   const [bountyRefreshKey, setBountyRefreshKey] = useState(0);
   const [busyAction, setBusyAction] = useState("");
+  const [partialSettlements, setPartialSettlements] = useState({});
 
   const selectedTemplate = templates.find((t) => t.slug === templateSlug);
 
   async function handleCreateRequest(e) {
     e.preventDefault();
     if (!reqVideoId) {
-      flash("error", "Select a video first.");
+      flash("error", "Select a track first.");
       return;
     }
     setCreatingReq(true);
@@ -128,7 +129,7 @@ export function RequestsAndAbTab({
   async function handleCreateAb(e) {
     e.preventDefault();
     if (!abVideoA || !abVideoB || abVideoA === abVideoB) {
-      flash("error", "Pick two different videos for Variant A and Variant B.");
+      flash("error", "Pick two different tracks for Variant A and Variant B.");
       return;
     }
     setCreatingAb(true);
@@ -138,7 +139,7 @@ export function RequestsAndAbTab({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          title: abTitle.trim() || "A/B video comparison",
+          title: abTitle.trim() || "A/B mix comparison",
           goals: abGoals.trim(),
           reviewerTarget: Number(abTarget) || 10,
           templateSlug,
@@ -155,7 +156,7 @@ export function RequestsAndAbTab({
       setAbTitle("");
       setAbGoals("");
       await refreshLists();
-      flash("ok", "A/B campaign launched with review requests for both cuts.");
+      flash("ok", "A/B campaign launched with review requests for both mixes.");
     } catch (err) {
       flash("error", err?.message || "Could not create A/B campaign.");
     } finally {
@@ -274,7 +275,24 @@ export function RequestsAndAbTab({
       if (!res.ok) throw new Error(j.error || "Could not settle bounty");
       setBountyRefreshKey((k) => k + 1);
       await refreshLists();
-      flash("ok", `Settled bounty to ${j.winnerCount} top reviewer(s).`);
+      const remaining = Number(j.remainingCount || 0);
+      const hasMore = Boolean(j.hasMore || remaining > 0);
+      const total = Number(j.winnerCount || 0);
+      if (hasMore) {
+        const paid = total > 0 ? Math.max(0, total - remaining) : 0;
+        setPartialSettlements((prev) => ({ ...prev, [requestId]: { paid, total, remaining } }));
+        flash(
+          "ok",
+          `Paid ${paid}${total ? ` of ${total}` : ""} top reviewer(s). ${remaining} remaining — click "Continue / Retry Payouts" to finish.`,
+        );
+      } else {
+        setPartialSettlements((prev) => {
+          const next = { ...prev };
+          delete next[requestId];
+          return next;
+        });
+        flash("ok", `Settled bounty to ${j.winnerCount} top reviewer(s).`);
+      }
     } catch (err) {
       flash("error", err?.message || "Settlement failed.");
     } finally {
@@ -289,13 +307,13 @@ export function RequestsAndAbTab({
           <h2>Publish a review request</h2>
           <form onSubmit={handleCreateRequest}>
             <div className="field">
-              <label htmlFor="req-video">Video</label>
+              <label htmlFor="req-video">Track</label>
               <select
                 id="req-video"
                 value={reqVideoId}
                 onChange={(e) => setReqVideoId(e.target.value)}
               >
-                <option value="">Choose uploaded video…</option>
+                <option value="">Choose uploaded track…</option>
                 {videos.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.title}
@@ -310,7 +328,7 @@ export function RequestsAndAbTab({
                 value={templateSlug}
                 onChange={(e) => setTemplateSlug(e.target.value)}
               >
-                {(templates.length ? templates : [{ slug: "general", name: "General creative" }]).map(
+                {(templates.length ? templates : [{ slug: "general", name: "General release" }]).map(
                   (t) => (
                     <option key={t.slug} value={t.slug}>
                       {t.name}
@@ -332,7 +350,7 @@ export function RequestsAndAbTab({
                     checked={reviewMode === "full"}
                     onChange={() => setReviewMode("full")}
                   />
-                  Full video
+                  Full track
                 </label>
                 <label className="radio-option">
                   <input
@@ -341,13 +359,13 @@ export function RequestsAndAbTab({
                     checked={reviewMode === "hook"}
                     onChange={() => setReviewMode("hook")}
                   />
-                  Hook only
+                  Intro hook only
                 </label>
               </div>
             </div>
             {reviewMode === "hook" ? (
               <div className="field">
-                <label htmlFor="req-hook-sec">Hook window (seconds)</label>
+                <label htmlFor="req-hook-sec">Intro hook window (seconds)</label>
                 <input
                   id="req-hook-sec"
                   type="number"
@@ -359,7 +377,7 @@ export function RequestsAndAbTab({
               </div>
             ) : null}
             <div className="field">
-              <label htmlFor="req-target">Target reviewer count</label>
+              <label htmlFor="req-target">Target listener count</label>
               <input
                 id="req-target"
                 type="number"
@@ -375,7 +393,7 @@ export function RequestsAndAbTab({
                 id="req-goals"
                 value={goals}
                 onChange={(e) => setGoals(e.target.value)}
-                placeholder="What specific questions should reviewers answer?"
+                placeholder="What specific questions should listeners answer?"
               />
             </div>
             <button type="submit" className="btn btn-primary" disabled={creatingReq}>
@@ -385,7 +403,7 @@ export function RequestsAndAbTab({
         </section>
 
         <section className="panel" style={{ marginBottom: 0 }}>
-          <h2>Launch an A/B video test</h2>
+          <h2>Launch an A/B mix test</h2>
           <form onSubmit={handleCreateAb}>
             <div className="field">
               <label htmlFor="ab-title">Campaign name</label>
@@ -393,13 +411,13 @@ export function RequestsAndAbTab({
                 id="ab-title"
                 value={abTitle}
                 onChange={(e) => setAbTitle(e.target.value)}
-                placeholder="e.g. Hook A vs Hook B"
+                placeholder="e.g. Mix A vs Mix B"
               />
             </div>
             <div className="field">
-              <label htmlFor="ab-a">Variant A video</label>
+              <label htmlFor="ab-a">Variant A track</label>
               <select id="ab-a" value={abVideoA} onChange={(e) => setAbVideoA(e.target.value)}>
-                <option value="">Choose video A…</option>
+                <option value="">Choose track A…</option>
                 {videos.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.title}
@@ -408,9 +426,9 @@ export function RequestsAndAbTab({
               </select>
             </div>
             <div className="field">
-              <label htmlFor="ab-b">Variant B video</label>
+              <label htmlFor="ab-b">Variant B track</label>
               <select id="ab-b" value={abVideoB} onChange={(e) => setAbVideoB(e.target.value)}>
-                <option value="">Choose video B…</option>
+                <option value="">Choose track B…</option>
                 {videos.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.title}
@@ -428,7 +446,7 @@ export function RequestsAndAbTab({
                     checked={abMode === "full"}
                     onChange={() => setAbMode("full")}
                   />
-                  Full cut
+                  Full track
                 </label>
                 <label className="radio-option">
                   <input
@@ -437,13 +455,13 @@ export function RequestsAndAbTab({
                     checked={abMode === "hook"}
                     onChange={() => setAbMode("hook")}
                   />
-                  Hook only ({abHookSec}s)
+                  Intro hook only ({abHookSec}s)
                 </label>
               </div>
             </div>
             {abMode === "hook" ? (
               <div className="field">
-                <label htmlFor="ab-hook-sec">Hook seconds</label>
+                <label htmlFor="ab-hook-sec">Intro hook seconds</label>
                 <input
                   id="ab-hook-sec"
                   type="number"
@@ -455,7 +473,7 @@ export function RequestsAndAbTab({
               </div>
             ) : null}
             <div className="field">
-              <label htmlFor="ab-target">Reviewers per variant</label>
+              <label htmlFor="ab-target">Listeners per variant</label>
               <input
                 id="ab-target"
                 type="number"
@@ -471,7 +489,7 @@ export function RequestsAndAbTab({
                 id="ab-goals"
                 value={abGoals}
                 onChange={(e) => setAbGoals(e.target.value)}
-                placeholder="What are you testing between Cut A and Cut B?"
+                placeholder="What are you testing between Mix A and Mix B?"
               />
             </div>
             <button type="submit" className="btn btn-primary" disabled={creatingAb}>
@@ -534,31 +552,69 @@ export function RequestsAndAbTab({
         {myRequests.length === 0 ? (
           <p className="muted">No review requests yet. Publish one above.</p>
         ) : (
-          myRequests.map((r) => (
-            <RequestDetailsCard
-              key={r.id}
-              request={r}
-              isExpanded={expandedRequestId === r.id}
-              expandedReviews={expandedReviews}
-              readinessData={readinessData}
-              summaryData={summaryData}
-              loadingInsight={loadingInsight}
-              bountyDraft={bountyDrafts[r.id]}
-              setBountyDraft={(next) => setBountyDrafts((d) => ({ ...d, [r.id]: next }))}
-              bountyRefreshKey={bountyRefreshKey}
-              busyAction={busyAction}
-              toggleReviews={toggleReviews}
-              reloadReviews={reloadReviews}
-              copyShareUrl={copyShareUrl}
-              updateRequestStatus={updateRequestStatus}
-              deleteRequest={deleteRequest}
-              loadSummary={loadSummary}
-              postBounty={postBounty}
-              settleRequestBounty={settleRequestBounty}
-              refreshLists={refreshLists}
-              flash={flash}
-            />
-          ))
+          myRequests.map((r) => {
+            const partial = partialSettlements[r.id] || null;
+            const showContinue =
+              r.bounty_status === "settlement_partial" || Boolean(partial && partial.remaining > 0);
+            return (
+              <div key={r.id}>
+                {showContinue ? (
+                  <div
+                    className="summary-box"
+                    style={{
+                      marginBottom: "0.5rem",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "0.5rem",
+                    }}
+                  >
+                    <span className="muted" style={{ fontSize: "0.86rem" }}>
+                      <strong>Partial settlement:</strong>{" "}
+                      {partial?.total
+                        ? `${partial.paid} of ${partial.total} winners paid (${partial.remaining} remaining).`
+                        : "Some payouts are still pending or failed."}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={busyAction === `settle:${r.id}`}
+                      onClick={() => settleRequestBounty(r.id)}
+                    >
+                      {busyAction === `settle:${r.id}`
+                        ? "Continuing payouts…"
+                        : partial?.remaining
+                          ? `Continue / Retry Payouts (${partial.remaining} remaining)`
+                          : "Continue / Retry Payouts"}
+                    </button>
+                  </div>
+                ) : null}
+                <RequestDetailsCard
+                  request={r}
+                  isExpanded={expandedRequestId === r.id}
+                  expandedReviews={expandedReviews}
+                  readinessData={readinessData}
+                  summaryData={summaryData}
+                  loadingInsight={loadingInsight}
+                  bountyDraft={bountyDrafts[r.id]}
+                  setBountyDraft={(next) => setBountyDrafts((d) => ({ ...d, [r.id]: next }))}
+                  bountyRefreshKey={bountyRefreshKey}
+                  busyAction={busyAction}
+                  toggleReviews={toggleReviews}
+                  reloadReviews={reloadReviews}
+                  copyShareUrl={copyShareUrl}
+                  updateRequestStatus={updateRequestStatus}
+                  deleteRequest={deleteRequest}
+                  loadSummary={loadSummary}
+                  postBounty={postBounty}
+                  settleRequestBounty={settleRequestBounty}
+                  refreshLists={refreshLists}
+                  flash={flash}
+                />
+              </div>
+            );
+          })
         )}
       </section>
     </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearWebDelegatedSession } from "@commentzrus/protocol-sdk/browser";
 import { useSession } from "@/components/SessionContext";
-import { useAuthMode } from "@/components/AuthModeContext";
+import { clearStalePrivyStorage, useAuthMode } from "@/components/AuthModeContext";
 
 export function useStudioAuthAndVideos({ hasPrivy, privy, onVideoDeleted }) {
   const toastTimerRef = useRef(null);
@@ -86,14 +86,14 @@ export function useStudioAuthAndVideos({ hasPrivy, privy, onVideoDeleted }) {
           credentials: "include",
         });
         const j = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(j.error || "Could not delete video.");
+        if (!res.ok) throw new Error(j.error || "Could not delete track.");
         setConfirmDeleteVideoId("");
         setActiveWatchVideo((curr) => (curr?.id === video.id ? null : curr));
         onVideoDeleted?.(video.id);
         await Promise.all([refreshMyVideos(), refreshDiscover()]);
-        flash("ok", `Deleted "${video.title || "video"}".`);
+        flash("ok", `Deleted "${video.title || "track"}".`);
       } catch (err) {
-        flash("error", err?.message || "Could not delete video.");
+        flash("error", err?.message || "Could not delete track.");
       } finally {
         setDeletingVideoId("");
       }
@@ -128,6 +128,7 @@ export function useStudioAuthAndVideos({ hasPrivy, privy, onVideoDeleted }) {
       // continue
     }
     resetAuthRole();
+    clearStalePrivyStorage();
     setSessionUser(null);
     setMyVideos([]);
     flash("ok", "Signed out.");

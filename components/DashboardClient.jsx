@@ -14,7 +14,7 @@ import { ProtocolShowcase } from "@/components/ProtocolShowcase";
 import { CreateVideoLinkWizard } from "@/components/CreateVideoLinkWizard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useSession } from "@/components/SessionContext";
-import { useAuthMode } from "@/components/AuthModeContext";
+import { clearStalePrivyStorage, useAuthMode } from "@/components/AuthModeContext";
 import { TABS } from "@/components/dashboard/dashboardConstants";
 import { MyVideosTab } from "@/components/dashboard/MyVideosTab";
 import { RequestsAndAbTab } from "@/components/dashboard/RequestsAndAbTab";
@@ -30,8 +30,8 @@ export function DashboardClient() {
         <h1>Dashboard</h1>
         <section className="panel">
           <p className="muted">
-            Sign-in is not configured in this environment yet. Once authentication is enabled, you can upload videos,
-            publish review requests, and review other creators&apos; cuts here.
+            Sign-in is not configured in this environment yet. Once authentication is enabled, you can upload tracks,
+            publish review requests, and review other artists&apos; demos here.
           </p>
         </section>
       </div>
@@ -197,6 +197,7 @@ function DashboardInner() {
       // continue clearing local state
     }
     resetAuthRole();
+    clearStalePrivyStorage();
     setSessionUser(null);
     setVideos([]);
     setMyRequests([]);
@@ -228,19 +229,19 @@ function DashboardInner() {
       <div className="callout-add-video">
         <div>
           <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
-            1. upload video · 2. set ETH / Solana USDC bounty (3.5% fee) · 3. publish link
+            1. upload track · 2. set ETH / Solana USDC bounty (3.5% fee) · 3. publish link
           </p>
           <h1 style={{ marginBottom: "0.2rem", fontSize: "clamp(1.45rem, 3vw, 2.05rem)" }}>
-            Creator Studio
+            Artist Studio
           </h1>
           {sessionUser ? (
             <p className="muted" style={{ margin: 0 }}>
               Signed in{sessionUser.email ? ` as ${sessionUser.email}` : ""} ·{" "}
-              {videos.length} videos · {myRequests.length} links · {unreviewedCount} open to review
+              {videos.length} tracks · {myRequests.length} links · {unreviewedCount} open to review
             </p>
           ) : (
             <p className="muted" style={{ margin: 0 }}>
-              Sign in with one click to upload your video, set USDC commenter bounty terms, and get a shareable link.
+              Sign in with one click to upload your track, set USDC listener bounty terms, and get a shareable link.
             </p>
           )}
         </div>
@@ -263,7 +264,7 @@ function DashboardInner() {
               Sign out
             </button>
             <button type="button" className="btn btn-cta-xl" onClick={openAddNewVideo}>
-              + Add New Video
+              + Add New Track
             </button>
           </div>
         ) : (
@@ -273,7 +274,7 @@ function DashboardInner() {
             disabled={!privy.ready || loading || syncingSession}
             onClick={handleSignIn}
           >
-            + Sign in &amp; Add New Video
+            + Sign in &amp; Add New Track
           </button>
         )}
       </div>

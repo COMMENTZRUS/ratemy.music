@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { VideoCommentPool } from "@/components/VideoCommentPool";
 import PanoramaCreatorVideo from "@/components/PanoramaCreatorVideo";
-import { reviewRequestThreadTarget } from "@/lib/commentProtocol/target";
+import { reviewRequestThreadTarget, videoThreadTarget } from "@/lib/commentProtocol/target";
 
 export function ReviewRequestPublicClient({ requestId }) {
   const router = useRouter();
@@ -71,7 +71,7 @@ export function ReviewRequestPublicClient({ requestId }) {
       <div className="site">
         <SiteHeader />
         <section className="panel">
-          <h1>{lockedMatch ? "Private Video — Access Code Required" : "Unavailable"}</h1>
+          <h1>{lockedMatch ? "Private Track — Access Code Required" : "Unavailable"}</h1>
           <p className="msg error" role="alert">
             {lockedMatch ? lockedMatch[2] : error || "Review request not found."}
           </p>
@@ -94,6 +94,7 @@ export function ReviewRequestPublicClient({ requestId }) {
   }
 
   const req = data.request;
+  const canonicalThreadUrl = req.videoId ? videoThreadTarget(req.videoId).id : canonicalShareUrl;
 
   return (
     <div className="site">
@@ -107,7 +108,7 @@ export function ReviewRequestPublicClient({ requestId }) {
                 {req.status}
               </span>
               <span className="badge">
-                {req.reviewMode === "hook" ? `Hook clip (${req.hookSeconds}s)` : "Full video"}
+                {req.reviewMode === "hook" ? `Intro hook (${req.hookSeconds}s)` : "Full track"}
               </span>
               <span className="badge">
                 {data.reviews.length} / {req.reviewerTarget || 10} comments
@@ -146,7 +147,7 @@ export function ReviewRequestPublicClient({ requestId }) {
                 href={`/tracks/${encodeURIComponent(req.videoId)}`}
                 className="btn btn-secondary btn-sm"
               >
-                Video page
+                Track page
               </Link>
             ) : null}
             <Link href="/dashboard" className="btn btn-primary btn-sm">
@@ -169,13 +170,13 @@ export function ReviewRequestPublicClient({ requestId }) {
                         });
                         const j = await res.json().catch(() => ({}));
                         if (!res.ok) {
-                          setDeleteError(j.error || "Could not delete video.");
+                          setDeleteError(j.error || "Could not delete track.");
                           return;
                         }
                         router.push("/?view=mine");
                         router.refresh();
                       } catch (err) {
-                        setDeleteError(err?.message || "Could not delete video.");
+                        setDeleteError(err?.message || "Could not delete track.");
                       } finally {
                         setDeletingVideo(false);
                       }
@@ -204,7 +205,7 @@ export function ReviewRequestPublicClient({ requestId }) {
                     setDeleteError("");
                   }}
                 >
-                  Delete video
+                  Delete track
                 </button>
               )
             ) : null}
@@ -224,7 +225,7 @@ export function ReviewRequestPublicClient({ requestId }) {
             panoramaVideoId={req.panoramaVideoId || ""}
             rmvVideoId={req.videoId || ""}
             fallbackBlobUrl={req.blobUrl || ""}
-            title={req.title || "Video"}
+            title={req.title || "Track"}
             reviewMode={req.reviewMode || "full"}
             hookSeconds={req.hookSeconds || 10}
             seekToSeconds={seekSec}
@@ -235,8 +236,8 @@ export function ReviewRequestPublicClient({ requestId }) {
       <VideoCommentPool
         requestId={requestId}
         videoId={req.videoId || ""}
-        videoTitle={req.title || "Video"}
-        shareUrl={canonicalShareUrl}
+        videoTitle={req.title || "Track"}
+        shareUrl={canonicalThreadUrl}
         isOwner={Boolean(data.isOwner)}
         bounty={data.bounty}
         initialReviews={Array.isArray(data.reviews) ? data.reviews : []}
